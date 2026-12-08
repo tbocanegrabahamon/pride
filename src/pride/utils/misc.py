@@ -134,6 +134,90 @@ def discretize_scan(
     return discretized_time_range
 
 
+GEOCENTRE_TIME_TAG_PRECISION: float = 1e-15
+"""Convergence criterion when solving for the station epoch of a time tag [s]"""
+
+GEOCENTRE_TIME_TAG_MAX_ITERATIONS: int = 10
+"""Maximum number of iterations when solving for the station epoch of a time tag"""
+
+
+def delays_at_geocentre_time_tags(
+    epochs: np.ndarray,
+    delays: np.ndarray,
+    extra: "Sequence[np.ndarray]" = (),
+) -> tuple[np.ndarray, list[np.ndarray]]:
+    """Delays of a scan tagged with the epoch of arrival at the geocentre
+
+    PRIDE calculates the delay of a station as d(t) = t_station - t_geocentre,
+    where t is the epoch of arrival at the station, so its natural time tag is
+    the station epoch. SFXC (like CALC and DiFX) reads the delay table at the
+    epoch of arrival at the geocentre. For each geocentre epoch T of the scan,
+    this function returns the delay D that satisfies D = d(T + D), that is, the
+    delay for the station epoch t = T + D whose geocentre epoch is T.
+
+    The equation is solved by fixed-point iteration, interpolating d within the
+    scan with a cubic spline (linear if there are fewer than four samples). The
+    shift T - t is the delay itself (at most ~21 ms for an Earth station), and
+    d varies by |dd/dt| ~ 3e-6, so each iteration reduces the error by about
+    six orders of magnitude and two or three are enough.
+
+    The arrays in `extra` (e.g. the UVW projections) are sampled at the same
+    epochs as the delays, and are returned interpolated at t = T + D.
+
+    :param epochs: Epochs of the samples of the scan [s]. Interpreted both as
+    the station epochs of the input delays, and as the geocentre epochs for
+    which the output delays are calculated.
+    :param delays: Delays of the scan at `epochs` [s]
+    :param extra: Arrays sampled at `epochs`, to evaluate at the station epochs
+    :return shifted_delays: Delays tagged with the geocentre epochs [s]
+    :return shifted_extra: Arrays of `extra` evaluated at the station epochs
+    """
+
+    # A single sample gives nothing to interpolate: the scan is left untouched
+    if len(epochs) < 2:
+        log.warning(
+            "Not shifting the time tags of a scan with a single sample: "
+            "at least two are required to interpolate the delay"
+        )
+        return delays, [np.array(array) for array in extra]
+
+    # Cubic interpolation, or linear if there are not enough samples. The
+    # station epochs are at most ~21 ms outside the range of the scan, which
+    # is small compared with the step size, so extrapolation is safe.
+    degree: int = min(3, len(epochs) - 1)
+
+    def _interpolate(values: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
+        return interpolate.make_interp_spline(epochs, values, k=degree)
+
+    delay_at = _interpolate(delays)
+
+    # Solve D = d(T + D) for the delay at each geocentre epoch T = epochs
+    shifted_delays = np.array(delays)
+    for _ in range(GEOCENTRE_TIME_TAG_MAX_ITERATIONS):
+        updated_delays = delay_at(epochs + shifted_delays)
+        converged = (
+            np.max(np.abs(updated_delays - shifted_delays))
+            < GEOCENTRE_TIME_TAG_PRECISION
+        )
+        shifted_delays = updated_delays
+        if converged:
+            break
+    else:
+        log.warning(
+            "Delays at geocentre time tags did not converge to "
+            f"{GEOCENTRE_TIME_TAG_PRECISION} s in "
+            f"{GEOCENTRE_TIME_TAG_MAX_ITERATIONS} iterations"
+        )
+
+    # Evaluate the remaining arrays at the station epochs
+    station_epochs = epochs + shifted_delays
+    shifted_extra = [
+        _interpolate(np.asarray(array))(station_epochs) for array in extra
+    ]
+
+    return shifted_delays, shifted_extra
+
+
 def is_station_in_line(station_name: str, line: str) -> bool:
     """Check if a line of a data file corresponds to a station
 

@@ -497,6 +497,17 @@ class Experiment:
                 _mjd2 = time.TimeDelta(scan_tstamps.jd2 + 0.5, format="jd")  # type: ignore
                 mjd2 = (mjd_diff + _mjd2).to("s").value  # type: ignore
 
+                # The epochs of the .del file are the epochs of arrival at the
+                # geocentre, which is what SFXC reads the table with, while the
+                # delays and the UVW projections are calculated for the epochs
+                # of arrival at the station. The Doppler phase is already
+                # referred to the geocentre, so it is not shifted.
+                scan_delays, (scan_u, scan_v, scan_w) = (
+                    utils.delays_at_geocentre_time_tags(
+                        mjd2, scan_delays, (scan_u, scan_v, scan_w)
+                    )
+                )
+
                 # Write data to output file
                 # NOTE: UVW projections and Doppler phase are set to zero if
                 # not calculated. The Doppler amplitude is always set to 1.

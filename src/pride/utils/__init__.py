@@ -1,4 +1,5 @@
 from .misc import (
+    delays_at_geocentre_time_tags,
     discretize_scan,
     eops_arcsec2rad,
     is_station_in_line,
@@ -15,6 +16,7 @@ from .time import (
 )
 
 __all__ = [
+    "delays_at_geocentre_time_tags",
     "discretize_scan",
     "eops_arcsec2rad",
     "is_station_in_line",
