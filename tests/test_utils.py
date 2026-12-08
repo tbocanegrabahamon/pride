@@ -317,3 +317,21 @@ def test_et_from_epoch(offset: float) -> None:
     )
 
     return None
+
+
+def test_delays_at_geocentre_time_tags() -> None:
+    """The output satisfies D = d(T + D) for an analytic delay"""
+
+    def delay(t):
+        return -0.02 * np.cos(7.292115e-5 * (t - 30000.0))
+
+    def u(t):
+        return 6.3e6 * np.sin(7.292115e-5 * (t - 30000.0))
+
+    epochs = 40000.0 + np.arange(0.0, 601.0, 10.0)
+    new, (new_u,) = utils.delays_at_geocentre_time_tags(
+        epochs, delay(epochs), (u(epochs),)
+    )
+    assert np.allclose(new, delay(epochs + new), rtol=0.0, atol=1e-12)
+    assert np.allclose(new_u, u(epochs + new), rtol=0.0, atol=1e-6)
+    assert np.max(np.abs(new - delay(epochs))) > 1e-9
