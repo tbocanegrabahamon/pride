@@ -2,6 +2,7 @@ import yaml
 from pathlib import Path
 from typing import Any
 from importlib import resources
+from ..logger import log
 
 
 class Setup:
@@ -40,6 +41,21 @@ class Setup:
         # Doppler predictions [Optional section]
         self.doppler: dict[str, Any] = config.get("Doppler", {})
         self.doppler.setdefault("calculate", False)
+
+        # User-provided frequency ramping file [Optional]. A relative path is
+        # taken relative to the directory of the configuration file
+        ramping_file = self.doppler.get("ramping_file")
+        if ramping_file is not None:
+            ramping_path = Path(ramping_file).expanduser()
+            if not ramping_path.is_absolute():
+                ramping_path = Path(config_file).resolve().parent / ramping_path
+            if not ramping_path.is_file():
+                log.error(
+                    "Failed to load configuration: Ramping file "
+                    f"{ramping_path} not found"
+                )
+                exit(1)
+            self.doppler["ramping_file"] = ramping_path
 
         # UVW projections [Optional section]
         self.uvw: dict[str, Any] = config.get("UVW", {})

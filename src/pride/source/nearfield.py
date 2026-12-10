@@ -29,9 +29,16 @@ class NearFieldSource(Source):
         source = NearFieldSource(exp.target["short_name"])
         source.spice_id = exp.target["short_name"]
 
+        # User-provided ramping file: used for the link of the Doppler
+        # predictions instead of the internal file of the mission
+        user_file = exp.setup.doppler.get("ramping_file")
+        user_link = exp.setup.doppler.get("link")
+
         # Load ramping data for three-way link
         _3way_source = io.get_path_to_ramping_data_file(
-            source.name, "three-way"
+            source.name,
+            "three-way",
+            user_file if user_link == "three-way" else None,
         )
         # path_base: str = exp.setup.catalogues["frequency_ramping"]
         # _3way_source = io.internal_file(f"{path_base}3w.{source.spice_id}")
@@ -45,7 +52,11 @@ class NearFieldSource(Source):
             log.warning(f"Three-way ramping data not found for {source.name}")
 
         # Load ramping data for one-way link
-        _1way_source = io.get_path_to_ramping_data_file(source.name, "one-way")
+        _1way_source = io.get_path_to_ramping_data_file(
+            source.name,
+            "one-way",
+            user_file if user_link == "one-way" else None,
+        )
         # _1way_source = io.internal_file(f"{path_base}1w.{source.spice_id}")
         _1way_data = io.load_ramping_data(
             _1way_source, "one-way", (exp.initial_epoch, exp.final_epoch)

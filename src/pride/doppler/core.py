@@ -181,7 +181,9 @@ class DopplerPredictor:
         """
 
         ramping_file = io.get_path_to_ramping_data_file(
-            self.target.name, self.link  # type: ignore
+            self.target.name,
+            self.link,  # type: ignore
+            self.config.get("ramping_file"),
         )
         margin = time.TimeDelta(1.0, format="jd")
         ramping_data = io.load_ramping_data(
