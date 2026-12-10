@@ -1,0 +1,6 @@
+# Station names used in the frequency ramping files -> NAIF names in the
+# SPICE kernels of the ground stations (ESA ESTRACK: estrack_v07.tf; NASA DSN
+# names are built into SPICE). DSN names without a hyphen (DSS63) are converted
+# in the code (DSS-63) and need no entry here. A name missing from this file is
+# used unchanged (e.g. CEBREROS, MALARGUE).
+NWNORCIA: NEW_NORCIA

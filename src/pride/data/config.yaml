@@ -10,6 +10,8 @@ Catalogues:
   frequency_ramping: frequency_ramping
   # Alternative station names
   alternative_station_names: station_names.yaml
+  # NAIF names of ground stations read from SPICE (uplink stations)
+  spice_station_names: spice_station_names.yaml
   # Mission metadata
   mission_metadata: spacecraft.yaml
 Configuration:
