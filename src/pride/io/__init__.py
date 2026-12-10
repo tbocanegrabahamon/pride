@@ -14,6 +14,8 @@ from .station_catalogs import (
     load_station_coordinates_from_catalog,
     load_reference_epoch_for_station_catalog,
     load_station_velocity_from_catalog,
+    load_station_state_from_spice,
+    spice_station_name,
 )
 from .ionex import download_ionex_file_for_date, IonexInterface
 from .vienna import download_v3gr_file_for_epoch, V3GRInterface

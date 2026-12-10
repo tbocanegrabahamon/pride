@@ -386,6 +386,9 @@ class Experiment:
         try:
             log.debug("Loaded SPICE kernels")
             spice.furnsh(str(self.metakernel))
+            for kernel in self.setup.doppler.get("station_kernels", []):
+                spice.furnsh(str(kernel))
+                log.debug(f"Loaded station kernel {kernel}")
 
             yield None
         finally:

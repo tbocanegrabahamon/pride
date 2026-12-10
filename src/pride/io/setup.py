@@ -57,6 +57,23 @@ class Setup:
                 exit(1)
             self.doppler["ramping_file"] = ramping_path
 
+        # User-provided SPICE kernels for ground stations [Optional], loaded
+        # after the metakernel (e.g. a newer estrack/earthstns kernel). A
+        # relative path is taken relative to the directory of the config file
+        kernels: list[Path] = []
+        for kernel in self.doppler.get("station_kernels", []) or []:
+            kernel_path = Path(kernel).expanduser()
+            if not kernel_path.is_absolute():
+                kernel_path = Path(config_file).resolve().parent / kernel_path
+            if not kernel_path.is_file():
+                log.error(
+                    "Failed to load configuration: Station kernel "
+                    f"{kernel_path} not found"
+                )
+                exit(1)
+            kernels.append(kernel_path)
+        self.doppler["station_kernels"] = kernels
+
         # UVW projections [Optional section]
         self.uvw: dict[str, Any] = config.get("UVW", {})
         self.uvw.setdefault("calculate", False)

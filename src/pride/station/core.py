@@ -42,6 +42,7 @@ class Station:
         station_id: str,
         is_phase_center: bool,
         clock_parameters: tuple[datetime, float, float] | None,
+        spice_epoch: "time.Time | None" = None,
     ) -> None:
 
         # Initialize station metadata
@@ -81,16 +82,26 @@ class Station:
         # Load clock data
         self.__clock_data = clock_parameters
 
-        # Get reference epoch, position and velocity for the station
-        self.__ref_epoch = io.load_reference_epoch_for_station_catalog(
-            station_name
-        )
-        self.__ref_location = io.load_station_coordinates_from_catalog(
-            station_name
-        )
-        self.__ref_velocity = io.load_station_velocity_from_catalog(
-            station_name
-        )
+        # Get reference epoch, position and velocity for the station: from
+        # the SPK kernels of the ground stations if spice_epoch is given
+        # (uplink stations of ESTRACK and DSN), otherwise from the station
+        # catalogue (SCHED locations file, VLBI stations)
+        if spice_epoch is not None:
+            (
+                self.__ref_epoch,
+                self.__ref_location,
+                self.__ref_velocity,
+            ) = io.load_station_state_from_spice(station_name, spice_epoch)
+        else:
+            self.__ref_epoch = io.load_reference_epoch_for_station_catalog(
+                station_name
+            )
+            self.__ref_location = io.load_station_coordinates_from_catalog(
+                station_name
+            )
+            self.__ref_velocity = io.load_station_velocity_from_catalog(
+                station_name
+            )
 
         # Set flag for tectonic correction
         self.has_tectonic_correction = True

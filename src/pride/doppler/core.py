@@ -472,7 +472,15 @@ class DopplerPredictor:
             indices = np.where(np.array(uplink_stations) == uplink_station_name)[0]
 
             # Uplink station with interpolators covering transmission epochs
-            tx_station = Station(uplink_station_name, uplink_station_name, False, None)
+            # Position from the SPK kernels of the ground stations, evaluated
+            # at the start of the experiment
+            tx_station = Station(
+                uplink_station_name,
+                uplink_station_name,
+                False,
+                None,
+                spice_epoch=self.exp.initial_epoch,
+            )
             tx_guess = self.station_epochs(tx_station, tx_up_approx[indices])
             padding = [
                 datetime.timedelta(seconds=k * self.step) for k in (-2, -1, 1, 2)
