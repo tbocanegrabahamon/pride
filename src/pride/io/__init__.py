@@ -21,6 +21,7 @@ from .ionex import download_ionex_file_for_date, IonexInterface
 from .vienna import (
     download_v3gr_file_for_epoch,
     V3GRInterface,
+    sorted_unique_rows,
     V3GRGrid,
     download_v3gr_grid_files,
     download_orography_file,

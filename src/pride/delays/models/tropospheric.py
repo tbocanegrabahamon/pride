@@ -108,20 +108,15 @@ class Tropospheric(Delay):
                 exit(1)
             return self.load_station_resources_from_grid(station)
 
-        # Read site-wise tropospheric data
+        # Read site-wise tropospheric data: all epochs of each daily file
+        # (00, 06, 12, 18 UTC)
         _site_data = []
         for source in self.resources["coverage"].values():
-
-            # Initialize V3GR interface for source file
-            v3gr_interface = io.V3GRInterface(source)
-
-            # Extract coefficients for station
-            station_coefficients = v3gr_interface.read_v3gr_data_for_station(
+            _site_data += io.V3GRInterface(source).read_v3gr_rows_for_station(
                 station_name
             )
-            _site_data.append(station_coefficients)
 
-        data = np.array(_site_data).T
+        data = io.sorted_unique_rows(_site_data).T
 
         # Interpolate coefficients
         mjd, ah, aw, dh, dw, gnh, geh, gnw, gew = data

@@ -68,6 +68,9 @@ class V3GRInterface:
     def read_v3gr_data_for_station(self, station_name: str) -> list[float]:
         """Read V3GR data for a specific station
 
+        Reads only the first line of the station (00 UTC). The delay models
+        use `read_v3gr_rows_for_station`, which reads all epochs.
+
         Returns the following items, in SI units:
         1. Modified Julian Date
         2. Hydrostatic and wet mapping function coefficients (ah, aw)
@@ -90,6 +93,69 @@ class V3GRInterface:
             float(x) * 1e-3 for x in line_contents[9:]  # Gradients: mm -> m
         ]
         return coefficients
+
+    def __find_station_lines_in_v3gr_file(self, station_name: str) -> list[str]:
+        """All lines of the V3GR file with data for a station
+
+        A daily V3GR file has one line per station for each of the epochs
+        00, 06, 12 and 18 UTC.
+
+        :param station_name: Name of the station
+        :return: Lines with station data (at least one; exits otherwise)
+        """
+
+        with self.v3gr_file.open() as file:
+            lines = [
+                line.strip()
+                for line in file
+                if utils.is_station_in_line(station_name, line.strip())
+            ]
+
+        if len(lines) == 0:
+            log.error(
+                f"Failed load V3GR data for {station_name}: "
+                f"Station not found in {self.v3gr_file}"
+            )
+            exit(1)
+
+        return lines
+
+    def read_v3gr_rows_for_station(self, station_name: str) -> list[list[float]]:
+        """V3GR data for a station at all epochs of the file
+
+        Same quantities and units as `read_v3gr_data_for_station`, one row per
+        epoch (00, 06, 12, 18 UTC).
+
+        :param station_name: Name of the station
+        :return: One list of coefficients per epoch
+        """
+
+        rows = []
+        for line in self.__find_station_lines_in_v3gr_file(station_name):
+            items = line.split()
+            rows.append(
+                [float(x) for x in items[1:6]]
+                + [float(x) * 1e-3 for x in items[9:]]  # Gradients: mm -> m
+            )
+        return rows
+
+    def read_atmospheric_rows_at_station(
+        self, station_name: str
+    ) -> list[list[float]]:
+        """Atmospheric conditions at a station at all epochs of the file
+
+        Same quantities and units as `read_atmospheric_conditions_at_station`,
+        one row per epoch (00, 06, 12, 18 UTC).
+
+        :param station_name: Name of the station
+        :return: One list [MJD, pressure, temperature, water vapour pressure] per epoch
+        """
+
+        rows = []
+        for line in self.__find_station_lines_in_v3gr_file(station_name):
+            items = line.split()[1:]
+            rows.append([float(items[0])] + [float(x) for x in items[5:8]])
+        return rows
 
     def read_atmospheric_conditions_at_station(
         self, station_name: str
@@ -116,3 +182,14 @@ class V3GRInterface:
             atmospheric_conditions.append(float(item))
 
         return atmospheric_conditions
+
+def sorted_unique_rows(rows: list[list[float]]) -> np.ndarray:
+    """Rows from consecutive daily V3GR files, sorted by MJD (first column)
+
+    Duplicated epochs, if any, are kept once.
+    """
+
+    data = np.array(rows, dtype=float)
+    data = data[np.argsort(data[:, 0], kind="stable")]
+    _, first = np.unique(data[:, 0], return_index=True)
+    return data[np.sort(first)]

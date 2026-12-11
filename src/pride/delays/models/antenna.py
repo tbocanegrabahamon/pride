@@ -84,14 +84,15 @@ class AntennaDelays(Delay):
         if antenna_parameters is None:
             return None, None
 
-        # Load atmospheric data from site-specific Vienna files
-        mjd, pressure, temperature, water_vapor_pressure = np.array(
-            [
-                io.V3GRInterface(source).read_atmospheric_conditions_at_station(
-                    station_name
-                )
-                for source in self.resources["coverage"].values()
-            ]
+        # Load atmospheric data from site-specific Vienna files: all epochs
+        # of each daily file (00, 06, 12, 18 UTC)
+        rows: list[list[float]] = []
+        for source in self.resources["coverage"].values():
+            rows += io.V3GRInterface(source).read_atmospheric_rows_at_station(
+                station_name
+            )
+        mjd, pressure, temperature, water_vapor_pressure = io.sorted_unique_rows(
+            rows
         ).T
 
         # Calculate humidity
