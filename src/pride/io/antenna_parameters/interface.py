@@ -3,8 +3,19 @@ from typing import Literal
 from ... import utils
 from ...logger import log
 from dataclasses import dataclass
+from ..station_catalogs import loaders as io_loaders
 
 EXPECTED_PARAMETERS_PER_ANTENNA: int = 21
+
+# AXISTYPE of the SCHED locations file -> mount type of antenna-info.txt
+LOCATIONS_AXIS_TYPES: dict[str, str] = {
+    "ALTAZ": "MO_AZEL",
+    "ALTZ": "MO_AZEL",
+    "EQUA": "MO_EQUA",
+    "HADEC": "MO_EQUA",
+    "XYNS": "MO_XYNO",
+    "XYEW": "MO_XYEA",
+}
 
 
 @dataclass(repr=False)
@@ -61,6 +72,44 @@ class AntennaParameters:
     gamma_hv: float
     hs: float
     gamma_hs: float
+    # Not in antenna-info.txt: whether the thermal deformation can be computed,
+    # and where the parameters come from
+    has_thermal_parameters: bool = True
+    source: str = "antenna-info.txt"
+
+    @staticmethod
+    def axis_offset_from_locations(
+        station_name: str,
+    ) -> "AntennaParameters | None":
+        """Mount type and axis offset from the station catalogue
+
+        Fallback for stations missing from antenna-info.txt (the IVS file only
+        lists IVS antennas): AXISTYPE and AXISOFF of the SCHED locations file.
+        Only the axis offset can be computed; the thermal deformation needs
+        antenna dimensions that only antenna-info.txt has.
+
+        :param station_name: Name of the station
+        :return: Parameters with the mount type and axis offset, or None if the station is not in the catalogue, has no axis offset, or has an axis type without a model
+        """
+
+        axis_type, axis_offset = io_loaders.load_axis_from_catalog(station_name)
+        if axis_offset is None:
+            return None
+
+        mount_type = LOCATIONS_AXIS_TYPES.get((axis_type or "").upper())
+        if mount_type is None:
+            if axis_offset != 0.0:
+                log.warning(
+                    f"Axis offset of {station_name} ({axis_offset} m in "
+                    f"locations.dat) not used: axis type {axis_type or 'not given'} has no model"
+                )
+            return None
+
+        return AntennaParameters(
+            station_name, "", mount_type, False, "", *([0.0] * 10),
+            axis_offset, *([0.0] * 5),
+            has_thermal_parameters=False, source="locations.dat",
+        )
 
     @staticmethod
     def from_catalog(station_name: str) -> "AntennaParameters":

@@ -130,3 +130,34 @@ def load_station_velocity_from_catalog(station_name: str) -> np.ndarray:
         [entry["DXDT"], entry["DYDT"], entry["DZDT"]], dtype=float
     )
     return reference_velocity
+
+
+def load_axis_from_catalog(station_name: str) -> tuple[str | None, float | None]:
+    """Axis type and axis offset of a station from the station catalogue
+
+    :param station_name: Name of the station
+    :return axis_type: AXISTYPE of the entry (None if not given)
+    :return axis_offset: AXISOFF of the entry [m] (None if the station or the field is missing)
+    """
+
+    possible_names: list[str] = [station_name]
+    if station_name in ALTERNATIVE_STATION_NAMES:
+        possible_names += ALTERNATIVE_STATION_NAMES[station_name]
+    patterns = [
+        re.compile(r"DBNAME=\s*[\x27\x22]?" + re.escape(name) + r"[\x27\x22]?(\s|$)")
+        for name in possible_names
+    ]
+    with STATION_COORDINATES.open() as f:
+        known = any(
+            pattern.search(line)
+            for line in f
+            if not line.lstrip().startswith("!")
+            for pattern in patterns
+        )
+    if not known:
+        return None, None
+
+    entry = _load_station_entry_from_locations(station_name)
+    axis_type = entry.get("AXISTYPE") or None
+    axis_offset = entry.get("AXISOFF")
+    return axis_type, (float(axis_offset) if axis_offset not in (None, "") else None)

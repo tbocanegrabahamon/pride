@@ -75,13 +75,37 @@ class AntennaDelays(Delay):
         :return: Antenna parameters and interpolators for atmospheric data, or (None, None) if the antenna parameters are not available
         """
 
-        # Load antenna parameters from catalog
+        # Load antenna parameters from catalog (antenna-info.txt); if the
+        # station is not there, axis offset only from the station catalogue
         antenna_parameters = io.AntennaParameters.from_catalog_missing_ok(
             station_name
         )
+        if antenna_parameters is None:
+            antenna_parameters = io.AntennaParameters.axis_offset_from_locations(
+                station_name
+            )
+            if antenna_parameters is not None:
+                log.warning(
+                    f"{self.name} for {station_name}: axis offset "
+                    f"{antenna_parameters.AO} m and mount type from "
+                    "locations.dat; no thermal deformation (station not in "
+                    "antenna-info.txt)"
+                )
 
         # If antenna parameters are not available, skip this station
         if antenna_parameters is None:
+            return None, None
+
+        # Weather is needed; a station missing from the site-wise V3GR files
+        # gets no antenna delay
+        if not all(
+            io.V3GRInterface(source).has_station(station_name)
+            for source in self.resources["coverage"].values()
+        ):
+            log.warning(
+                f"{self.name} delay set to zero for {station_name}: no weather "
+                "data (station not in the site-wise V3GR files)"
+            )
             return None, None
 
         # Load atmospheric data from site-specific Vienna files: all epochs
@@ -127,6 +151,8 @@ class AntennaDelays(Delay):
             return np.zeros_like(obs.tstamps.mjd)
 
         dt_axis_offset = self.calculate_axis_offset(obs)
+        if not self.loaded_resources[obs.station.name][0].has_thermal_parameters:
+            return dt_axis_offset
         dt_thermal_deformation = self.calculate_thermal_deformation(obs)
 
         return dt_axis_offset + dt_thermal_deformation
