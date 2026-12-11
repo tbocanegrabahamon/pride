@@ -26,6 +26,12 @@ class V3GRInterface:
 
         return None
 
+    def has_station(self, station_name: str) -> bool:
+        """Whether the V3GR file has data for a station"""
+
+        with self.v3gr_file.open() as file:
+            return any(utils.is_station_in_line(station_name, line) for line in file)
+
     def __find_station_line_in_v3gr_file(self, station_name: str) -> str:
         """Find the line in the V3GR file that contains the station data
 

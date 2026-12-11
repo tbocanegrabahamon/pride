@@ -34,9 +34,12 @@ Delays:
       calculate: true
       # Tropospheric model: ["petrov", "vienna"]
       model: vienna
-      # Allow backup model if primary not available (e.g. use Vienna if no Petrov)
+      # Stations missing from the site-wise V3GR files: with backup: true and
+      # backup_model: grid, take their data from TU Wien's gridded V3GR files
+      # (1x1 deg, 6-hourly) at the station location. With backup: false, a
+      # missing station stops the run
       backup: false
-      backup_model: petrov
+      backup_model: grid
       # Directory with tropospheric data files
       data: "data/tropospheric"
 
